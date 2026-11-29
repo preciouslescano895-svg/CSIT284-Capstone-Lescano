@@ -1,10 +1,13 @@
-enum ItemType { lost, found }class LostFoundItem {
+enum ItemType { lost, found }
+
+class LostFoundItem {
   final String id;
   final String title;
   final String description;
   final String contact;
   final String imageUrl;
   final ItemType type;
+  final String ownerId;
   bool isClaimed;
 
   LostFoundItem({
@@ -14,6 +17,7 @@ enum ItemType { lost, found }class LostFoundItem {
     required this.contact,
     required this.imageUrl,
     required this.type,
+    this.ownerId = '',
     this.isClaimed = false,
   });
 
@@ -25,6 +29,7 @@ enum ItemType { lost, found }class LostFoundItem {
       'contact': contact,
       'imageUrl': imageUrl,
       'type': type.name,
+      'ownerId': ownerId,
       'isClaimed': isClaimed,
     };
   }
@@ -43,6 +48,7 @@ enum ItemType { lost, found }class LostFoundItem {
       type: data['type'] == 'lost'
           ? ItemType.lost
           : ItemType.found,
+      ownerId: data['ownerId'] ?? '',
       isClaimed: data['isClaimed'] ?? false,
     );
   }
