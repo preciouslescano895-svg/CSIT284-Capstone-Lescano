@@ -3,7 +3,7 @@
 
 **Project:** X6 - Lost & Found Board  
 **Name:** Precious S. Lescano  
-**Workstation Number:** YOUR WORKSTATION NUMBER
+**Workstation Number:** 16
 
 ## Project Description
 
