@@ -41,13 +41,19 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  // Check post ownership
+  void _showMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
   bool _ownsItem(LostFoundItem item) {
     final user = FirebaseAuth.instance.currentUser;
     return user != null && item.ownerId == user.uid;
   }
 
-  // CREATE
   Future<void> _openPostScreen() async {
     final newItem = await Navigator.push<LostFoundItem>(
       context,
@@ -70,21 +76,12 @@ class _HomeScreenState extends State<HomeScreen> {
         _searchController.clear();
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Item posted successfully!'),
-        ),
-      );
+      _showMessage('Item posted successfully!');
     } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error posting item: $e')),
-      );
+      _showMessage('Error posting item: $e');
     }
   }
 
-  // UPDATE: Edit post
   Future<void> _editItem(LostFoundItem item) async {
     if (!_ownsItem(item)) return;
 
@@ -108,23 +105,12 @@ class _HomeScreenState extends State<HomeScreen> {
         'type': updatedItem.type.name,
       });
 
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Post updated successfully!'),
-        ),
-      );
+      _showMessage('Post updated successfully!');
     } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error updating post: $e')),
-      );
+      _showMessage('Error updating post: $e');
     }
   }
 
-  // DELETE
   Future<bool> _deleteItem(LostFoundItem item) async {
     if (!_ownsItem(item)) return false;
 
@@ -162,27 +148,15 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       await _itemsCollection.doc(item.id).delete();
 
-      if (!mounted) return true;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Post deleted successfully!'),
-        ),
-      );
-
+      _showMessage('Post deleted successfully!');
       return true;
     } catch (e) {
-      if (!mounted) return false;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error deleting post: $e')),
-      );
-
+      _showMessage('Error deleting post: $e');
       return false;
     }
   }
 
-  // UPDATE: Mark as claimed
+  // MARK AS CLAIMED
   Future<void> _markClaimed(LostFoundItem item) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -216,24 +190,16 @@ class _HomeScreenState extends State<HomeScreen> {
         'isClaimed': true,
       });
 
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Item marked as claimed!'),
-        ),
-      );
+      _showMessage('Item marked as claimed!');
     } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error updating item: $e')),
-      );
+      _showMessage('Error updating item: $e');
     }
   }
 
-  // Bottom navigation
+  // NAVIGATION
   void _navigate(int index) {
+    FocusScope.of(context).unfocus();
+
     if (index == 2) {
       _openPostScreen();
       return;
@@ -254,7 +220,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // READ: View item details
   void _openItemDetails(LostFoundItem item) {
     final itemStream =
         _itemsCollection.doc(item.id).snapshots();
@@ -317,9 +282,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       IconButton(
                         tooltip: 'Edit Post',
                         icon: const Icon(Icons.edit_outlined),
-                        onPressed: () {
-                          _editItem(updatedItem);
-                        },
+                        onPressed: () =>
+                            _editItem(updatedItem),
                       ),
                       IconButton(
                         tooltip: 'Delete Post',
@@ -340,8 +304,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ],
                 ),
+
                 body: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(16),
                   child: Center(
                     child: ConstrainedBox(
                       constraints:
@@ -353,9 +318,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           if (isOwner)
                             Container(
                               margin: const EdgeInsets.only(
-                                bottom: 15,
+                                bottom: 14,
                               ),
-                              padding: const EdgeInsets.all(15),
+                              padding:
+                                  const EdgeInsets.all(14),
                               decoration: BoxDecoration(
                                 color: AppColors.antiqueBrass,
                                 borderRadius:
@@ -402,24 +368,26 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _imagePlaceholder() {
-    return Container(
-      color: AppColors.texturedPlaster,
-      child: const Center(
-        child: Icon(
-          Icons.image_not_supported_outlined,
-          color: AppColors.secondaryText,
-          size: 35,
-        ),
+    return const Center(
+      child: Icon(
+        Icons.image_not_supported_outlined,
+        color: AppColors.secondaryText,
+        size: 30,
       ),
     );
   }
 
   Widget _buildImage(LostFoundItem item) {
+    if (item.imageUrl.isEmpty) {
+      return _imagePlaceholder();
+    }
+
     if (item.imageUrl.startsWith('base64:')) {
       try {
         return Image.memory(
           base64Decode(item.imageUrl.substring(7)),
           width: double.infinity,
+          height: double.infinity,
           fit: BoxFit.contain,
           errorBuilder: (_, _, _) =>
               _imagePlaceholder(),
@@ -432,6 +400,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Image.network(
       item.imageUrl,
       width: double.infinity,
+      height: double.infinity,
       fit: BoxFit.contain,
       errorBuilder: (_, _, _) =>
           _imagePlaceholder(),
@@ -446,11 +415,32 @@ class _HomeScreenState extends State<HomeScreen> {
           _searchQuery = value.trim().toLowerCase();
         });
       },
+      style: const TextStyle(
+        fontSize: 14,
+        color: AppColors.darkWalnut,
+      ),
       decoration: InputDecoration(
-        hintText: 'Find an item...',
-        prefixIcon: const Icon(Icons.search),
+        hintText: 'Search for an item...',
+        prefixIcon: const Icon(
+          Icons.search,
+          size: 22,
+          color: AppColors.oliveLeather,
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 13,
+        ),
+        filled: true,
+        fillColor: AppColors.cardBackground,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(
+            color: AppColors.borderColor,
+          ),
+        ),
         suffixIcon: _searchController.text.isNotEmpty
             ? IconButton(
+                tooltip: 'Clear search',
                 icon: const Icon(Icons.close),
                 onPressed: () {
                   setState(() {
@@ -467,47 +457,61 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _dashboardHeader() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(25),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.darkWalnut,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'CAMPUS COMMUNITY',
-            style: TextStyle(
-              color: AppColors.antiqueBrass,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 3,
-            ),
+          const Row(
+            children: [
+              Icon(
+                Icons.school_outlined,
+                size: 16,
+                color: AppColors.antiqueBrass,
+              ),
+
+              SizedBox(width: 7),
+
+              Expanded(
+                child: Text(
+                  'CAMPUS COMMUNITY',
+                  style: TextStyle(
+                    color: AppColors.antiqueBrass,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 2,
+                  ),
+                ),
+              ),
+            ],
           ),
 
-          const SizedBox(height: 15),
+          const SizedBox(height: 9),
 
           const Text(
-            'Lost & Found.',
+            'Find what matters.',
             style: TextStyle(
-              fontFamily: 'Georgia',
+              fontSize: 28,
+              fontWeight: FontWeight.bold,
               color: AppColors.texturedPlaster,
-              fontSize: 38,
-              fontWeight: FontWeight.bold,
+              letterSpacing: -0.8,
             ),
           ),
 
-          const SizedBox(height: 10),
+          const SizedBox(height: 5),
 
           const Text(
-            "Lost something? You're in the right place.",
+            "Lost something? We're here to help.",
             style: TextStyle(
+              fontSize: 12,
               color: AppColors.borderColor,
-              fontSize: 14,
             ),
           ),
 
-          const SizedBox(height: 25),
+          const SizedBox(height: 16),
 
           _searchBar(),
         ],
@@ -525,33 +529,60 @@ class _HomeScreenState extends State<HomeScreen> {
   }) {
     return Material(
       color: background,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 14,
+          ),
+          child: Row(
             children: [
-              Icon(icon, color: foreground, size: 26),
-
-              const SizedBox(height: 12),
-
-              Text(
-                count.toString().padLeft(2, '0'),
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: foreground.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  icon,
                   color: foreground,
+                  size: 22,
                 ),
               ),
 
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: foreground,
+              const SizedBox(width: 10),
+
+              Expanded(
+                child: Column(
+                  crossAxisAlignment:
+                      CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      count.toString().padLeft(2, '0'),
+                      style: TextStyle(
+                        fontSize: 26,
+                        height: 1.1,
+                        fontWeight: FontWeight.bold,
+                        color: foreground,
+                      ),
+                    ),
+
+                    const SizedBox(height: 4),
+
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: foreground,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -561,6 +592,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // CATEGORY FILTER
   Widget _filterChip(String label, ItemType? type) {
     final selected = _selectedType == type;
 
@@ -570,11 +602,23 @@ class _HomeScreenState extends State<HomeScreen> {
       showCheckmark: false,
       selectedColor: AppColors.darkWalnut,
       backgroundColor: AppColors.cardBackground,
+      labelPadding: const EdgeInsets.symmetric(
+        horizontal: 5,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(30),
+      ),
+      side: BorderSide(
+        color: selected
+            ? AppColors.darkWalnut
+            : AppColors.borderColor,
+      ),
       labelStyle: TextStyle(
+        fontSize: 12,
         color: selected
             ? AppColors.texturedPlaster
             : AppColors.darkWalnut,
-        fontWeight: FontWeight.w500,
+        fontWeight: FontWeight.w600,
       ),
       onSelected: (_) {
         setState(() {
@@ -584,17 +628,47 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _itemPreview(LostFoundItem item) {
+  Widget _categoryBadge(LostFoundItem item) {
     final isLost = item.type == ItemType.lost;
 
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 9,
+        vertical: 5,
+      ),
+      decoration: BoxDecoration(
+        color: isLost
+            ? AppColors.darkWalnut
+            : AppColors.oliveLeather,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        isLost ? 'LOST' : 'FOUND',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          letterSpacing: 0.8,
+        ),
+      ),
+    );
+  }
+
+  Widget _itemPreview(LostFoundItem item) {
     return Material(
       color: AppColors.cardBackground,
-      borderRadius: BorderRadius.circular(18),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(
+          color: AppColors.borderColor,
+          width: 0.7,
+        ),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _openItemDetails(item),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -603,75 +677,82 @@ class _HomeScreenState extends State<HomeScreen> {
                   width: double.infinity,
                   decoration: BoxDecoration(
                     color: AppColors.texturedPlaster,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: _buildImage(item),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Padding(
+                      padding: const EdgeInsets.all(5),
+                      child: _buildImage(item),
+                    ),
                   ),
                 ),
               ),
 
-              const SizedBox(height: 12),
+              const SizedBox(height: 9),
 
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: isLost
-                      ? AppColors.darkWalnut
-                      : AppColors.oliveLeather,
-                  borderRadius: BorderRadius.circular(6),
-                ),
+              _categoryBadge(item),
+
+              const SizedBox(height: 7),
+
+              SizedBox(
+                height: 38,
                 child: Text(
-                  isLost ? 'LOST' : 'FOUND',
+                  item.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
+                    color: AppColors.darkWalnut,
+                    fontSize: 15,
+                    height: 1.2,
                     fontWeight: FontWeight.bold,
-                    letterSpacing: 1,
                   ),
                 ),
               ),
 
-              const SizedBox(height: 8),
-
-              Text(
-                item.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.darkWalnut,
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              const SizedBox(height: 5),
+              const SizedBox(height: 3),
 
               Text(
                 item.description,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 11,
                   color: AppColors.secondaryText,
                 ),
               ),
 
-              const Divider(),
+              const SizedBox(height: 8),
+
+              const Divider(
+                height: 1,
+                thickness: 0.7,
+                color: AppColors.borderColor,
+              ),
+
+              const SizedBox(height: 9),
 
               Row(
                 children: [
+                  Icon(
+                    item.isClaimed
+                        ? Icons.check_circle
+                        : Icons.circle_outlined,
+                    size: 13,
+                    color: AppColors.oliveLeather,
+                  ),
+
+                  const SizedBox(width: 5),
+
                   Expanded(
                     child: Text(
                       item.isClaimed
                           ? 'Claimed'
                           : 'Available',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 11,
                         color: AppColors.oliveLeather,
                         fontWeight: FontWeight.w600,
                       ),
@@ -680,7 +761,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   const Icon(
                     Icons.arrow_forward,
-                    size: 18,
+                    size: 16,
                     color: AppColors.oliveLeather,
                   ),
                 ],
@@ -692,21 +773,85 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _emptyState() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 40),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: const BoxDecoration(
+              color: AppColors.cardBackground,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.search_off,
+              size: 40,
+              color: AppColors.oliveLeather,
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          const Text(
+            'No matching items',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              color: AppColors.darkWalnut,
+            ),
+          ),
+
+          const SizedBox(height: 6),
+
+          const Text(
+            'Try another keyword or category.',
+            style: TextStyle(
+              color: AppColors.secondaryText,
+              fontSize: 13,
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          TextButton(
+            onPressed: () {
+              setState(() {
+                _selectedType = null;
+                _searchQuery = '';
+                _searchController.clear();
+              });
+            },
+            child: const Text('Clear filters'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 55,
         title: const Row(
           children: [
             Icon(
               Icons.inventory_2_outlined,
               color: AppColors.antiqueBrass,
+              size: 23,
             ),
 
-            SizedBox(width: 10),
+            SizedBox(width: 9),
 
             Flexible(
-              child: Text('Lost & Found Board'),
+              child: Text(
+                'Lost & Found Board',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ],
         ),
@@ -716,8 +861,11 @@ class _HomeScreenState extends State<HomeScreen> {
         stream: _itemsStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(
-              child: Text('Error: ${snapshot.error}'),
+            return const Center(
+              child: Text(
+                'Unable to load items. Check your connection.',
+                textAlign: TextAlign.center,
+              ),
             );
           }
 
@@ -760,18 +908,34 @@ class _HomeScreenState extends State<HomeScreen> {
           return Center(
             child: ConstrainedBox(
               constraints:
-                  const BoxConstraints(maxWidth: 1000),
+                  const BoxConstraints(maxWidth: 1100),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final columns =
-                      constraints.maxWidth < 350 ? 1 : 2;
+                  final width = constraints.maxWidth;
+
+                  final columns = width >= 900
+                      ? 3
+                      : width >= 360
+                          ? 2
+                          : 1;
+
+                  final horizontalPadding =
+                      width >= 700 ? 24.0 : 14.0;
 
                   return CustomScrollView(
                     controller: _scrollController,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior
+                            .onDrag,
                     slivers: [
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: const EdgeInsets.all(20),
+                          padding: EdgeInsets.fromLTRB(
+                            horizontalPadding,
+                            14,
+                            horizontalPadding,
+                            8,
+                          ),
                           child: Column(
                             crossAxisAlignment:
                                 CrossAxisAlignment.start,
@@ -779,7 +943,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               if (_selectedPage == 0) ...[
                                 _dashboardHeader(),
 
-                                const SizedBox(height: 20),
+                                const SizedBox(height: 12),
 
                                 Row(
                                   children: [
@@ -801,7 +965,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                     ),
 
-                                    const SizedBox(width: 12),
+                                    const SizedBox(width: 10),
 
                                     Expanded(
                                       child: _statCard(
@@ -824,29 +988,33 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ],
                                 ),
 
-                                const SizedBox(height: 30),
+                                const SizedBox(height: 20),
                               ] else ...[
                                 const Text(
                                   'Browse items.',
                                   style: TextStyle(
-                                    fontFamily: 'Georgia',
-                                    fontSize: 34,
+                                    fontSize: 27,
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.darkWalnut,
                                   ),
                                 ),
 
-                                const SizedBox(height: 10),
+                                const SizedBox(height: 5),
 
                                 const Text(
-                                  'Search and discover lost or found belongings.',
+                                  'Find and discover reported belongings.',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color:
+                                        AppColors.secondaryText,
+                                  ),
                                 ),
 
-                                const SizedBox(height: 20),
+                                const SizedBox(height: 14),
 
                                 _searchBar(),
 
-                                const SizedBox(height: 25),
+                                const SizedBox(height: 18),
                               ],
 
                               Row(
@@ -855,26 +1023,37 @@ class _HomeScreenState extends State<HomeScreen> {
                                     child: Text(
                                       'Explore items',
                                       style: TextStyle(
-                                        fontFamily: 'Georgia',
-                                        fontSize: 26,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.darkWalnut,
+                                        fontSize: 22,
+                                        fontWeight:
+                                            FontWeight.bold,
+                                        color:
+                                            AppColors.darkWalnut,
                                       ),
                                     ),
                                   ),
 
                                   Text(
-                                    '${filteredItems.length} posts',
+                                    '${filteredItems.length} '
+                                    '${filteredItems.length == 1 ? 'post' : 'posts'}',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color:
+                                          AppColors.secondaryText,
+                                    ),
                                   ),
                                 ],
                               ),
 
-                              const SizedBox(height: 15),
+                              const SizedBox(height: 6),
 
                               Wrap(
-                                spacing: 10,
+                                spacing: 8,
+                                runSpacing: 4,
                                 children: [
-                                  _filterChip('All items', null),
+                                  _filterChip(
+                                    'All items',
+                                    null,
+                                  ),
                                   _filterChip(
                                     'Lost',
                                     ItemType.lost,
@@ -891,39 +1070,25 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
 
                       if (filteredItems.isEmpty)
-                        const SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.all(40),
-                            child: Column(
-                              children: [
-                                Icon(
-                                  Icons.search_off,
-                                  size: 45,
-                                  color: AppColors.secondaryText,
-                                ),
-
-                                SizedBox(height: 12),
-
-                                Text('No matching items found.'),
-                              ],
-                            ),
-                          ),
+                        SliverToBoxAdapter(
+                          child: _emptyState(),
                         )
                       else
                         SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(
-                            20, 0, 20, 30,
+                          padding: EdgeInsets.fromLTRB(
+                            horizontalPadding,
+                            4,
+                            horizontalPadding,
+                            24,
                           ),
                           sliver: SliverGrid(
                             gridDelegate:
                                 SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: columns,
-                              crossAxisSpacing: 15,
-                              mainAxisSpacing: 15,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
                               mainAxisExtent:
-                                  constraints.maxWidth > 700
-                                      ? 340
-                                      : 260,
+                                  width >= 700 ? 310 : 250,
                             ),
                             delegate: SliverChildBuilderDelegate(
                               (context, index) {
@@ -944,14 +1109,14 @@ class _HomeScreenState extends State<HomeScreen> {
         },
       ),
 
-      // Bottom navigation without Account
+      // BOTTOM NAVIGATION
       bottomNavigationBar: NavigationBarTheme(
         data: const NavigationBarThemeData(
           labelTextStyle: WidgetStatePropertyAll(
             TextStyle(
               color: AppColors.texturedPlaster,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
@@ -961,7 +1126,7 @@ class _HomeScreenState extends State<HomeScreen> {
           backgroundColor: AppColors.darkWalnut,
           indicatorColor: AppColors.antiqueBrass,
           surfaceTintColor: Colors.transparent,
-          height: 75,
+          height: 65,
           destinations: const [
             NavigationDestination(
               icon: Icon(
