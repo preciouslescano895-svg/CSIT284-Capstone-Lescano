@@ -3,13 +3,13 @@
 
 ## Developer Information
 
-- **Student Name:** Precious S. Lescano
-- **Course:** CSIT284 - Platform-based Development (Mobile)
-- **Section:** YOUR SECTION
-- **Program:** Bachelor of Science in Information Technology
-- **University:** Cebu Institute of Technology - University
-- **Workstation Number:** 16
-- **Project:** X6 - Lost & Found Board
+- Student Name: Precious S. Lescano
+- Course: CSIT284 - Platform-based Development (Mobile)
+- Section: G01
+- Program: Bachelor of Science in Information Technology
+- University: Cebu Institute of Technology - University
+- Workstation Number: 16
+- Project: X6 - Lost & Found Board
 
 ## Project Overview
 
